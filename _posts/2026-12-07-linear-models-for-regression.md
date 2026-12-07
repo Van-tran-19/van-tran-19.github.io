@@ -187,4 +187,4 @@ OLS assigns random error $\epsilon$ to the target variable $y$ while treating th
 
 ## Source
 
-https://www.youtube.com/watch?v=rzFX5NWojp0
+1. https://www.youtube.com/watch?v=rzFX5NWojp0
