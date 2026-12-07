@@ -339,7 +339,7 @@ I faced an other problem, after contacting Jerome, he says I should contact Ali 
 2. https://www.youtube.com/watch?v=K_Lwzy72jM8&list=PLZHnYvH1qtOY0Fst-duW7M6OzphWAZgzX
 3. https://docs.omniverse.nvidia.com/kit/docs/kit-manual/latest/guide/kit_overview.html
 4. https://docs.omniverse.nvidia.com/launcher/latest/index.html
-5. [jupyterhub.slices.cs.eurecom.fr/hub/login?next=%](http://jupyterhub.slices.cs.eurecom.fr/hub/login?next=%) 
+5. https://jupyterhub.slices.cs.eurecom.fr/hub/home 
 6. https://www.youtube.com/watch?v=tRhJW2qRunA
 
 ## Time spent
