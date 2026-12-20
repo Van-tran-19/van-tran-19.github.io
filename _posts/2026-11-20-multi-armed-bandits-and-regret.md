@@ -271,6 +271,6 @@ Every time we pull a machine spot, its uncertainty bonus shrinks because we know
 
 ## Sources
 
-[fishing_log_lapointe (1).json](fishing_log_lapointe_(1).json)
+fishing_log_lapointe (1).json
 
-[http://incompleteideas.net/book/RLbook2020.pdf](http://incompleteideas.net/book/RLbook2020.pdf)
+RLbook2020
