@@ -1,9 +1,10 @@
 ---
-title: "Exploring Nvidia Aerial-Omniverse Digital Twin for Autonomous Driving"
+title: "Building Autonomous Driving Digital Twins: SUMO, CARLA, and NVIDIA Omniverse"
 date: 2026-10-10 18:44:00 +0200
 categories: [AutonomousDriving, Simulation]
-tags: [Omniverse, SUMO, CARLA, DigitalTwin, MultiScale]
+tags: [NVIDIA, Omniverse, SUMO, CARLA, OpenUSD, DigitalTwin, AODT, AutonomousVehicles]
 toc: true
+math: true
 ---
 # Exploring Nvidia Aerial-Omniverse Digital Twin for Autonomous Driving
 
@@ -22,7 +23,7 @@ It’s possible to distinguish the multi-scale framework by separating it into 3
 | Tools example | SUMO (simulation of urban mobility) | CARLA (cars learning how to act) | NVIDIA Omniverse |
 | What it does | Models large-scale traffic networks, city grids, public transit, and thousands of vehicles simultaneously at a statistical or aggregate level. It focuses on traffic flow, congestion, routing, and urban infrastructure rather than individual vehicle physics. | Focuses on the fine-grained details. It simulates precise vehicle kinematics, complex maneuvers, pedestrian behavior, and high-fidelity sensor physics (such as LiDAR, cameras, and radar) in specific urban zones. | Acts as the interoperable backbone that connects these disparate tools. It allows data to flow seamlessly between macro-simulators (like SUMO) and micro-simulators (like CARLA) in real time, creating a unified, synchronized **digital twin** of an entire city. |
 
-## How simulation enables safer autonomous vehicles?
+### How simulation enables safer autonomous vehicles?
 
 Deep learning models can handle classic situation for autonomous driving but true scale requires solving hazardous edge cases. In a recent spotlight by NVIDIA, autonomous verification specialist **Foretellix** outlined how the combination of **Physical AI** and **digital twin simulation** is solving this validation bottleneck. Deploying an AV safely requires driving failure rates as close to zero as possible. A data-driven verification and validation (V&V) pipeline becomes essential. 
 
@@ -59,8 +60,6 @@ The autonomous vehicle inside CARLA now experiences realistic traffic generated 
 
 NVIDIA Omniverse serves as the interoperability layer between SUMO and CARLA. Rather than replacing either simulator, it maintains a shared digital twin of the urban environment using OpenUSD and synchronization APIs. SUMO contributes large-scale traffic dynamics, while CARLA provides high-fidelity autonomous vehicle simulation. Omniverse enables these tools to exchange data and operate within a consistent virtual city. 
 
-Let’s installed omniverse. 
-
 ### Prerequisites
 
 - NVIDIA GPU (RTX preferred)
@@ -74,7 +73,7 @@ For a project related to autonomous driving, I would install:
 2. USD Composer
 3. Isaac Sim (optional but highly relevant)
 
-#### What is USD composer?
+### What is USD composer?
 
 USD Composer is one of the main applications in the NVIDIA Omniverse ecosystem. It lets you visually create, edit, and inspect USD (Universal Scene Description) worlds. It’s used for digital twins creation. 
 
@@ -111,14 +110,6 @@ CARLA / Isaac Sim / Digital Twin
 
 ### Omniverse APIs
 
-#### **USD Search API**
-
-USD Search API is a collection of cloud-native microservices that enable developers, creators, and workflow specialists to efficiently search through vast collections of OpenUSD data, images, and other assets using natural language or image-based inputs.
-
-#### USD Code API
-
-Incorporate tools for writing, editing, and testing USD scripts to automate tasks, enhance 3D content creation, and optimize pipelines.
-
 #### OpenUSD API
 
 This is the most important concept.
@@ -147,10 +138,6 @@ It provides APIs for:
 - extensions
 - scripting
 
-#### Python API
-
-One major advantage is that everything can be controlled via Python.
-
 #### Nucleus API
 
 Nucleus acts as a collaboration server.
@@ -173,13 +160,34 @@ Provides:
 
 This is important for AV validation because perception models can be tested against synthetic sensor data.
 
-## Installation
+### AODT
+
+Aerial Omniverse digital twin is a specific core of Omniverse. Let’s focus on this rather than the general Omniverse. AODT is a physically accurate 5G/6G wireless network digital twin built on Omniverse. While CARLA handles optical sensors and SUMO handles traffic, AODT simulates radio propagation and V2X connectivity using GPU-accelerated electromagnetic (EM) ray tracing over the exact same 3D city. 
+
+AODT includes building blocks: 
+
+- Scene importer by converting GIS data into OpeUSD assets
+- Nucleus by storing and distributing the shared OpenUSD scene geometry
+- Physical Digital Twin (EM solver) by updating terminal positions and computes channel frequency responses via ray tracing
+- RAN diital twin by simulating 5G/6G layer 1/layer 2 protocols, waveforms and scheduling
+- Clickhouse with SQL database storing simulation outputs and telemetry
+- Client/Worker workflow with a python client that drives headless simulation workers.
+
+#### AODT Python APIs
+
+**DigitalTwinClient**
+
+**SimConfig Builder**
+
+**EM solver**
+
+### Installation
 
 I looks like omniverse launcher is deprecated. I will move the simulation in the cloud while keeping code into github. I must ask for Jerome first. 
 
 After a meeting with Jerome, he gives me access to the Eurecom datacenter https://jupyterhub.slices.cs.eurecom.fr/hub/login. 
 
-### What happens when I choose a server?
+#### What happens when I choose a server?
 
 When I choose a server, I’m interacting with a virtualization and orchestration layer. 
 
@@ -193,8 +201,7 @@ The last step is the access hand-off. The portal provisions a secure gateway (su
 
 I must choose between them at first: 
 
-<img width="357" height="374" alt="image" src="https://github.com/user-attachments/assets/c5d7d425-8b0a-40f6-b1f5-c3411b9170e7" />
-
+<img width="357" height="374" alt="image" src="https://github.com/user-attachments/assets/73b4ffb4-46f1-4864-90f9-9b8c4878d29a" />
 
 I will choose Pythorch PGU Dev at the beginning. It gives a stable, remote Linux-based workspace with an attached GPU where I can test installing tools clone the github repo and run early scripts. 
 
@@ -304,7 +311,25 @@ Successfully installed usd-core-26.11
 | Attributes and properties | Values attached to prims |
 | Layers | USD supports non-destructive layering. Multiple files or memory layers can stack on top of each other so different systems (like a traffic simulator and a rendering engine) can contribute data without overwriting each other. |
 
-### Installing Isaac Sim
+#### USD-core verification
+
+```python
+from pxr import Usd, UsdGeom
+
+stage = Usd.Stage.CreateNew("test_city.usda")
+UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+
+# Define a dummy vehicle prim
+car = UsdGeom.Xform.Define(stage, "/World/Traffic/Vehicles/veh_01")
+car.AddTranslateOp().Set((10.0, 25.0, 0.0))
+
+stage.GetRootLayer().Save()
+print(stage.GetRootLayer().ExportToString())
+#output
+
+```
+
+#### Installing Isaac Sim
 
 Omniverse Kit is a massive, native graphics and simulation runtime, it is generally distributed as standalone binaries, container images, or via the NVIDIA Omniverse Launcher rather than a simple `pip` package.
 
@@ -329,9 +354,565 @@ Depending on how Eurecom has structured the infrastructure, there is a nuance: s
 
 I faced an other problem, after contacting Jerome, he says I should contact Ali because he already installs CARLA on jupyter and he could help me. 
 
+#### Could I install AODT on jupyter?
+
+| **Component** | **Role** | **Can you install it on JupyterHub?** | **Why?** |
+| --- | --- | --- | --- |
+| **AODT Worker** | Runs the actual EM ray-tracing & RAN simulation | **No** | Requires Docker Compose + NVIDIA Container Toolkit (which you don't have in the container) and specific qualified GPUs (L40/L40S, RTX 6000 Ada/Blackwell, or GB10) with CUDA 12.9. |
+| **AODT Client** | Python/C++ library (`DigitalTwinClient`, `SimConfig Builder`) that configures and drives simulations over gRPC | **Partially / Yes locally** | **No GPU required.** You can clone it from GitHub right now. Building it from source needs system packages (`cmake`, `libgrpc++-dev`, `protobuf-compiler-grpc`)—if they aren't pre-installed on JupyterHub (no `sudo`), you can build the Client locally on your own laptop (Linux/WSL2). |
+| **AODT Viewer** | Visualizes scenarios and results | **Yes (Browser)** | Runs in a modern web browser once connected to a running Worker. |
+
+However, I could clone AODT to read python API which give the exact class names, YAML structure and gRPC workflow needed to write an accurate comparison. 
+
+```bash
+git clone https://github.com/NVIDIA/aerial-omniverse-digital-twin.git
+```
+
+#### What JupyterHub profiles could be useful for this project?
+
+Based on the https://jupyterhub.eurecom.io/, none of these profiles have NVIDIA RT cores. However, these profiles are still useful for the rest of the pipeline. 
+
+| **Task** | **Recommended Profile** | **Why?** |
+| --- | --- | --- |
+| **OpenUSD (`usd-core`), SUMO, & AODT Client dev** | **CPU Standard / CPU Xeon (`x86_64`)** | None of these need a GPU, and `x86_64` avoids ARM64 compatibility issues with pre-built Linux wheels (SUMO, CARLA Python API, gRPC). Save GPU slots when you don't need them. |
+| **Running CARLA (once Ali shares his setup)** | **A100 `x86_64` (40GB)** | Official CARLA Linux binaries are built for `x86_64`, not `ARM64`. The A100 gives you `x86_64` compatibility + 40GB VRAM for headless Unreal Engine rendering. |
+| **AI/ML models or PyTorch training** | **GPU Small (GH200 MIG 1g.18gb)** | Plenty of VRAM (18GB) and 14 available slices, ideal for prototyping AV perception or RL agents. |
+| **5G/6G RAN / OpenAirInterface experiments** | **OAI images / BF3 DPU** | EURECOM's cluster is clearly optimized for OpenAirInterface (OAI) 5G/6G workloads—worth keeping in mind if your project later touches the RAN side of Aerial. |
+
+#### Install SUMO
+
+```bash
+source venv/bin/activate
+pip install eclipse-sumo traci sumolib
+#output
+Collecting eclipse-sumo
+  Downloading eclipse_sumo-1.29.0-py3-none-manylinux_2_28_aarch64.whl.metadata (6.5 kB)
+Collecting traci
+  Downloading traci-1.29.0-py2.py3-none-any.whl.metadata (3.2 kB)
+Collecting sumolib
+  Downloading sumolib-1.29.0-py2.py3-none-any.whl.metadata (2.8 kB)
+Collecting sumo-data>=1.29.0 (from eclipse-sumo)
+  Downloading sumo_data-1.29.0-py3-none-manylinux_2_28_aarch64.whl.metadata (6.4 kB)
+Downloading eclipse_sumo-1.29.0-py3-none-manylinux_2_28_aarch64.whl (68.6 MB)
+   ━━━━━━━━ 68.6/68… 257.2      0:04:37
+            MB       kB/s              
+Downloading traci-1.29.0-py2.py3-none-any.whl (140 kB)
+Downloading sumolib-1.29.0-py2.py3-none-any.whl (237 kB)
+Downloading sumo_data-1.29.0-py3-none-manylinux_2_28_aarch64.whl (73.3 MB)
+   ━━━━━━━━ 73.3/73… 257.4      0:04:44
+            MB       kB/s              
+Installing collected packages: sumolib, sumo-data, traci, eclipse-sumo
+Successfully installed eclipse-sumo-1.29.0 sumo-data-1.29.0 sumolib-1.29.0 traci-1.29.0
+```
+
+Let’s test SUMO
+
+I create a file `sumo_to_usd.py` : 
+
+```python
+import traci
+from pxr import Usd, UsdGeom, Gf
+
+# 1. Start SUMO headlessly with the generated grid
+traci.start(["sumo", "-n", "grid.net.xml", "--step-length", "0.5"])
+
+# Pick the first non-internal road edge and spawn a vehicle
+edges = [e for e in traci.edge.getIDList() if not e.startswith(":")]
+traci.route.add("r0", [edges[0]])
+traci.vehicle.add("veh_0", "r0")
+
+# 2. Initialize OpenUSD stage (Z-up, meters)
+stage = Usd.Stage.CreateNew("sumo_traffic.usda")
+UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+stage.SetStartTimeCode(0)
+stage.SetEndTimeCode(20)
+
+UsdGeom.Xform.Define(stage, "/World/Traffic/Vehicles")
+vehicle_ops = {}
+
+# 3. Step SUMO and record time-sampled transforms into OpenUSD
+for step in range(21):
+    traci.simulationStep()
+    for vid in traci.vehicle.getIDList():
+        x, y = traci.vehicle.getPosition(vid)
+        angle = traci.vehicle.getAngle(vid)  # SUMO: degrees clockwise from North
+
+        if vid not in vehicle_ops:
+            prim = UsdGeom.Xform.Define(stage, f"/World/Traffic/Vehicles/{vid}")
+            t_op = prim.AddTranslateOp()
+            r_op = prim.AddRotateZOp()
+            vehicle_ops[vid] = (t_op, r_op)
+
+        t_op, r_op = vehicle_ops[vid]
+        t_op.Set(Gf.Vec3d(x, y, 0.0), time=step)
+        r_op.Set(float(-angle), time=step)
+
+traci.close()
+stage.GetRootLayer().Save()
+print("Saved sumo_traffic.usda successfully.")
+```
+
+The script bridges SUMO and OpenUSD. 
+
+```bash
+sumo --version
+netgenerate --grid --grid.number=2 --grid.length=100 -o grid.net.xml
+Eclipse SUMO sumo 1.29.0
+ Build features: Linux-7.0.0-1020-azure aarch64 GNU 14.2.1 Release FMI Proj GUI Intl SWIG Parquet Eigen GDAL CURL GL2PS JuPedSim_legacy
+ Copyright (C) 2001-2026 German Aerospace Center (DLR) and others; https://sumo.dlr.de
+
+Eclipse SUMO sumo 1.29.0 is part of SUMO.
+This program and the accompanying materials
+are made available under the terms of the Eclipse Public License v2.0
+which accompanies this distribution, and is available at
+http://www.eclipse.org/legal/epl-v20.html
+This program may also be made available under the following Secondary
+Licenses when the conditions for such availability set forth in the Eclipse
+Public License 2.0 are satisfied: GNU General Public License, version 2
+or later which is available at
+https://www.gnu.org/licenses/old-licenses/gpl-2.0-standalone.html
+SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+Success.
+
+python sumo_to_usd.py
+#output
+ Retrying in 1 seconds
+Step #10.50 (0ms ?*RT. ?UPS, TraCI: 0ms, vehicles TOT 1 ACT 0 BUF 0)
+# The loop ran 21 steps (0 to 20) at 0.5 s per step, totaling 10.5 seconds of simulated time.                      
+Saved sumo_traffic.usda successfully.
+#usda 1.0
+(
+    endTimeCode = 20
+    metersPerUnit = 1
+    startTimeCode = 0
+    upAxis = "Z"
+)
+
+def "World"
+{
+    def "Traffic"
+    {
+        def Xform "Vehicles"
+        {
+            def Xform "veh_0"
+            {
+                float xformOp:rotateZ.timeSamples = {
+                    0: -0,
+                    1: -0,
+                    2: -0,
+                    3: -0,
+                    4: -0,
+                    5: -0,
+                    6: -0,
+                    7: -0,
+                    8: -0,
+                    9: -0,
+                    10: -0,
+                    11: -0,
+                    12: -0,
+                    13: -0,
+                    14: -0,
+                    15: -0,
+                    16: -0,
+                    17: -0,
+                    18: -0,
+                }
+                double3 xformOp:translate.timeSamples = {
+                    0: (1.6, 8.3, 0),
+                    1: (1.6, 8.88997551810171, 0),
+                    2: (1.6, 10.08984248312397, 0),
+                    3: (1.6, 11.746243561194337, 0),
+                    4: (1.6, 13.930191776389638, 0),
+                    5: (1.6, 16.731904180731625, 0),
+                    6: (1.6, 20.160525250125065, 0),
+                    7: (1.6, 24.020730640696303, 0),
+                    8: (1.6, 28.49862333784395, 0),
+                    9: (1.6, 33.44052797841339, 0),
+                    10: (1.6, 38.99223778393466, 0),
+                    11: (1.6, 45.095377664343985, 0),
+                    12: (1.6, 51.78196391996407, 0),
+                    13: (1.6, 58.91017076016149, 0),
+                    14: (1.6, 66.20541246900271, 0),
+                    15: (1.6, 73.43410098437347, 0),
+                    16: (1.6, 80.47112288180708, 0),
+                    17: (1.6, 87.82826198647889, 0),
+                    18: (1.6, 95.15310265674722, 0),
+                }
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+            }
+        }
+    }
+}
+```
+
+It ran a 10.5-second traffic simulation and exported the vehicle's trajectory into a standard 3D scene file that Omniverse, CARLA, or AODT can read. The run creates `sumo_traffic.usda`. 
+
+```python
+#usda 1.0
+(
+    endTimeCode = 20
+    metersPerUnit = 1
+    startTimeCode = 0
+    #Defines the animation timeline for the stage.
+    upAxis = "Z"
+    #Sets the physical scale (1 unit = 1 meter) and vertical axis so other simulators interpret the coordinates in the same metric frame.
+)
+
+def "World"
+{
+    def "Traffic"
+    {
+        def Xform "Vehicles"
+        {
+            def Xform "veh_0"
+            {
+                float xformOp:rotateZ.timeSamples = {
+                    0: -0,
+                    1: -0,
+                    2: -0,
+                    3: -0,
+                    4: -0,
+                    5: -0,
+                    6: -0,
+                    7: -0,
+                    8: -0,
+                    9: -0,
+                    10: -0,
+                    11: -0,
+                    12: -0,
+                    13: -0,
+                    14: -0,
+                    15: -0,
+                    16: -0,
+                    17: -0,
+                    18: -0,
+                }
+                double3 xformOp:translate.timeSamples = {
+                    0: (1.6, 8.3, 0),
+                    1: (1.6, 8.88997551810171, 0),
+                    2: (1.6, 10.08984248312397, 0),
+                    3: (1.6, 11.746243561194337, 0),
+                    4: (1.6, 13.930191776389638, 0),
+                    5: (1.6, 16.731904180731625, 0),
+                    6: (1.6, 20.160525250125065, 0),
+                    7: (1.6, 24.020730640696303, 0),
+                    8: (1.6, 28.49862333784395, 0),
+                    9: (1.6, 33.44052797841339, 0),
+                    10: (1.6, 38.99223778393466, 0),
+                    11: (1.6, 45.095377664343985, 0),
+                    12: (1.6, 51.78196391996407, 0),
+                    13: (1.6, 58.91017076016149, 0),
+                    14: (1.6, 66.20541246900271, 0),
+                    15: (1.6, 73.43410098437347, 0),
+                    16: (1.6, 80.47112288180708, 0),
+                    17: (1.6, 87.82826198647889, 0),
+                    18: (1.6, 95.15310265674722, 0),
+                }
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+            }
+        }
+    }
+}
+
+```
+
+The scene graph hierarchy is: World into traffic into vehicles into `veh_0`. `Xform` is a transformable prim that stores position and rotation. Right now `veh_0` has no 3D car mesh attached to it, it is just a moving coordinate frame. In Omniverse, attaching a 3D car asset as a child of `veh_0` makes the car automatically follow this trajectory.
+
+### How Carla, USD and Isaac Sim interact together?
+
+According to the thesis, CARLA masters the physics, traffics and scenario generated, a python script converts vehicle positions into a OpenUSD files and Issac Sim / Omniverse just reads this file . Even if CARLA knows how to convert USD cards, it doesn’t know how to export vehicle movement with associated time. It looks clear that the missing part of the project is into the USD file.  
+
+### What can I bring from the Torino Thesis?
+
+**CARLA 0.9.16** introduced an official *SimReady* USD exporter. While it represents an important step toward Omniverse interoperability, testing revealed critical gaps for dynamic multi-scale simulation:
+
+**What Native Export Handles Well:**
+
+- High-fidelity **static map exports** with full building geometry, detailed road meshes, and PBR materials compatible with Omniverse RTX rendering.
+- Standalone **vehicle USD assets** with optimized meshes and levels of detail (LOD).
+
+**Critical Limitations for a SUMO–CARLA Digital Twin:**
+
+- **No Temporal Animation:** Exports static snapshots only; it contains no timeline data or keyframe interpolation for simulation replay.
+- **No Multi-Agent Motion:** Cannot capture or animate dynamic trajectories of multiple vehicles or traffic participants over time.
+- **No Sensor Export:** Sensor placements, intrinsic parameters (FOV, focal length, clipping range), and mounting hierarchies (vehicle-attached vs. world-fixed infrastructure sensors) are excluded.
+- **No Synchronized State Capture:** Lacks built-in timestamp-to-timecode alignment required for deterministic co-simulation or synchronized dataset logging.
+- **Additional Ecosystem Constraints Noted in the Thesis:** Static vehicle meshes (no wheel rotation, steering, or brake lights), missing dynamic traffic light states, no pedestrian skeletal animations (`SkelAnimation`), and no dynamic weather/lighting transitions.
+
+### Install the python client CARLA on jupyter
+
+The client Python CARLA is light. Installing it allows me to send commands directly to the server. I cannot install the server inside jupyter. It uses a Unreal Engine 4.26 motor which is heavy and needs a powerful GPU. 
+
+I must contact Ali Nadar to see how she installs CARLA on jupyter. 
+
+```bash
+source ~/venv/bin/activate
+pip install carla
+#output
+(venv) jovyan@jupyter-lapointe:~$ pip install carla
+Collecting carla
+  Downloading carla-0.9.5.tar.gz (3.9 kB)
+  Installing build dependencies ... done
+  Getting requirements to build wheel ... error
+  error: subprocess-exited-with-error
+  
+  × Getting requirements to build wheel did not run successfully.
+  │ exit code: 1
+  ╰─> [22 lines of output]
+      Traceback (most recent call last):
+        File "/home/jovyan/venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 406, in <module>
+          main()
+        File "/home/jovyan/venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 381, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/home/jovyan/venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 149, in get_requires_for_build_wheel
+          return hook(config_settings)
+                 ^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-r6rrihnq/overlay/lib/python3.12/site-packages/setuptools/build_meta.py", line 333, in get_requires_for_build_wheel
+          return self._get_build_requires(config_settings, requirements=[])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-r6rrihnq/overlay/lib/python3.12/site-packages/setuptools/build_meta.py", line 301, in _get_build_requires
+          self.run_setup()
+        File "/tmp/pip-build-env-r6rrihnq/overlay/lib/python3.12/site-packages/setuptools/build_meta.py", line 520, in run_setup
+          super().run_setup(setup_script=setup_script)
+        File "/tmp/pip-build-env-r6rrihnq/overlay/lib/python3.12/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ^^^^^^^^^^^^^^^^^^^^
+        File "<string>", line 114, in <module>
+        File "<string>", line 31, in get_libcarla_extensions
+      AttributeError: module 'platform' has no attribute 'dist'
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+ERROR: Failed to build 'carla' when getting requirements to build wheel
+```
+
+The client python CARLA installation failed because PyPI doesn’t propose a current wheel with python 3.12 and for the ARM64 architecture. 
+
 ## **Second step: compare the Omniverse APIs with our multi-scale SUMO/CARLA framework**
 
+### TraCI SUMO-CARLA Bridge and Nvidia omniverse
+
+To integrate a multi-scale autonomous driving digital twin, we must shift from a socket bridge to a interoperability layer. 
+
+#### How SUMO-CARLA and Nvidia Omniverse represent, organise and manipulate a simulation?
+
+With SUMO-CARLA with TraCI control the simulation by executing commands that modify its current state while NVIDIA Omniverse with OpenUSD describe a structured virtual world using objects, properties and relationships organised into a scene graph. 
+
+**Imperative vs declarative programming**
+
+First, we need to understand these two programming paradigms. Imperative tells the computer what to do, what the system performs actions. The order matters because each operation changes the current state. Moreover, traCI provides an interface for retrieving information from a running SUMO simulation and modifying the behaviour of simulated objects. 
+
+```python
+import traci
+
+traci.start(["sumo", "-c", "simulation.sumocfg"])
+
+traci.vehicle.setSpeed("car_1", 15)
+
+traci.simulationStep()
+
+position = traci.vehicle.getPosition("car_1")
+
+#Start the simulation.
+#Set a vehicle's speed.
+#Advance the simulation.
+#Retrieve the vehicle's position.
+```
+
+Declarative programming focuses on describing the desired structure or state rather than specifying every operation needed to construct it. For example, 
+
+```python
+#usda 1.0
+
+def Xform "World"
+{
+    def Xform "Vehicles"
+    {
+        def Xform "Car_1"
+        {
+            double3 xformOp:translate = (10, 20, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+}
+```
+
+Instead of issuing a command to move a car, we describe an object with a position. The focus is on describing the world and its properties. However, Omniverse is not exclusively declarative. Its Python APIs can also perform imperative operations, such as changing a prim's position during a simulation. 
+
+**In-memory state dictionaries** 
+
+This describes how a synchronisation bridge can track the relationship between two simulations. SUMO and CARLA co-simulation feature allows the two systems to share simulation responsibilities. Suppose SUMO creates a vehicle: 
+
+```python
+sumo_vehicle_id = "vehicle_42"
+```
+
+CARLA creates a corresponding actor: 
+
+```python
+carla_actor_id = 157
+```
+
+These identifies are different. The synchronisation bridge needs to remember that both refer to the same simulated vehicle. A Python dictionary provides a straightforward solution:
+
+```python
+sumo_to_carla = {
+    "vehicle_42": 157
+}
+```
+
+Now the bridge can retrieve the corresponding CARLA actor:
+
+```python
+carla_id = sumo_to_carla["vehicle_42"]
+```
+
+**Why is this called in-memory state?** 
+
+The mapping exists in the Python process’s memory. It’s not stored in a persistent scene description. If the process terminates, the dictionary disappears unless the app explicitly saves it. The bridge may also maintain other runtime information, such as: 
+
+```python
+vehicle_states = {
+    "vehicle_42": {
+        "position": (10, 20),
+        "speed": 15,
+        "heading": 90
+    }
+}
+```
+
+The important point is that the bridge maintains temporary runtime information to coordinate objects across separate simulators.
+
+**Disparate static files**
+
+Disparate means separate or different in nature. In a SUMO-CARLA simulation, information can be distributed across several files.
+
+| File | Purpose |
+| --- | --- |
+| `.sumocfg` | SUMO simulation configuration |
+| `.net.xml` | SUMO road network |
+| `.rou.xml` | Vehicle routes and traffic demand |
+| `.xodr` | OpenDRIVE road description |
+
+**How the systems exchange information and how they depend on each other?** 
+
+They have two different communication architectures for connecting simulation systems. First, the point-to-point socket bridge architecture between SUMO and CARLA communicate through a synchronization programme. 
+
+Imagine a vehicle moving through a simulation.
+
+1. **SUMO** calculates the vehicle's traffic behaviour.
+2. The bridge retrieves its position and speed using **TraCI**.
+3. The bridge sends the relevant updates to **CARLA** through its client API.
+4. CARLA updates the corresponding 3D vehicle.
+5. The process repeats at each simulation step.
+
+The architecture is called point-to-point because the bridge directly connects the two simulation systems.
+
+**What is a socket?** 
+
+A socket is a communication endpoint that allows programmes to exchange data over a network. It can retrieve information from SUMO, a bridge can then use CARLA’s python API to update the corresponding actor. SUMO and CARLA do not necessarily communicate directly with each other. The synchronisation programme acts as an intermediary, using the APIs of both simulators.
+
+They have a disadvantage. The bridge is coupled to both systems. It needs to understand: 
+
+- SUMO vehicle identifiers.
+- CARLA actor identifiers.
+- Their respective coordinate systems.
+- Their simulation time steps.
+- Their communication APIs.
+
+Introducing a third simulator need an extension for the integration logic. 
+
+**NVIDIA Nucleus**
+
+Imagine introducing a central system that stores information shared by several applications. Instead of every application communicating directly with every other application, they interact through a common platform. This is called a hub-and-spoke architecture. Hub actually is the central platform, such as NVIDIA Nucleus. Spokes are the connected applications, such as SUMO, CARLA and Omniverse. 
+
+**How does it work?** 
+
+- SUMO calculates the position of a vehicle.
+- An integration service converts that information into a suitable shared representation.
+- The service updates the vehicle's state in a USD scene stored through Nucleus.
+- An Omniverse application accesses the updated scene.
+- Other compatible applications can access the same shared data.
+
+The key difference is that the applications no longer need to exchange all information through dedicated pairwise connections.
+
+They can use a shared data representation.
+
+**What does Nucleus actually do?** 
+
+Nucleus is primarily a collaboration and data-management platform for USD-based workflows.
+
+It can provide centralised access to USD scenes and assets.
+
+However, there is an important distinction:
+
+Nucleus is not automatically a real-time simulation synchronisation engine.
+
+Storing simulation data in USD does not, by itself, guarantee synchronised simulation steps, low-latency updates or consistent physics across multiple simulators.
+
+Those capabilities require additional integration and orchestration logic.
+
+**What does “without direct coupling” mean?** 
+
+Let’s suppose SUMO sends information directly to CARLA. The bridge must understand CARLA’s API. If CARLA’s interface changes, the bridge might require modifications. The integration depends on the implementation details of both systems. 
+
+**Loosely coupled systems**
+
+Now suppose SUMO publishes vehicle information using a common representation. A integration layer converts into USD attributes. An omniverse application can then consume these attribues without needing to call SUMO’s TraCI API directly. The consumer needs to understand the shared data model, rather than the original simulator’s interface. This reduces direct coupling. However, it does not eliminate dependencies entirely. Applications must still agree on data conventions, coordinate systems, timing and object identifiers. 
+
+### Synchronisation and Control
+
+They have two different approaches to managing simulation time and synchronising objects. SUMO-CARLA uses a central python script explicitly advances both simulators, one step at a time while NVIDIA Omniverse uses a timeline that manages simulation time, while events and USD attributes allow applications to react to changes and represent objects over time. 
+
+**SUMO-CARLA is a lockstep fixed-delta simulation, What does lockstep mean?** 
+
+Lockstep means that multiple simulators advance together in coordinated steps. 
+
+**How does the Python script control this?** 
+
+```python
+while True:
+
+    # Advance SUMO
+    traci.simulationStep()
+
+    # Synchronise vehicle states
+    sync_vehicles()
+
+    # Advance CARLA
+    world.tick()
+```
+
+This conceptual pseudocode is the actual CARLA-SUMO bridge that includes additional logic for synchronising vehicles and traffic lights. The important point is that the python script controls when each simulator advances. In CARLA’s synchronous mode, `world.tick()` requests the next simulation frame. With a fixed time step, each frame represents a configured amount of simulated time. 
+
+#### Omniverse: Timeline-driven orchestration
+
+Omniverse approaches time management through its Kit SDK and timeline system. The Central component is: 
+
+```python
+omni.timeline
+```
+
+The timeline manages playback, current simulation time and frame advancement. It can also notify other components when timeline events occur. Kit's timeline is connected to its simulation time and can trigger registered animation and simulation subsystems.nvidia. However, external simulators such as SUMO and CARLA still require explicit integration to follow that timeline. 
+
+### Sensors and environment representation
+
+CARLA sensors are attached to Unreal Engine actors. CARLA uses Unreal Engine to create its virtual environment. 
+
+**What is an actor?** 
+
+An actor is simply an object that exists in the simulation (like a car, a pedestrian, a traffic light, a camera). 
+
+Omniverse uses OpenUSD schemas to describe objects in a virtual environment using structured USD objects, then use rendering and simulation technologies to generate sensor observations.
+
 ## **3rd step: extend our APis and methodology to be integrated into Omniverse**
+
+### 
 
 ## Source
 
@@ -339,9 +920,12 @@ I faced an other problem, after contacting Jerome, he says I should contact Ali 
 2. https://www.youtube.com/watch?v=K_Lwzy72jM8&list=PLZHnYvH1qtOY0Fst-duW7M6OzphWAZgzX
 3. https://docs.omniverse.nvidia.com/kit/docs/kit-manual/latest/guide/kit_overview.html
 4. https://docs.omniverse.nvidia.com/launcher/latest/index.html
-5. https://jupyterhub.slices.cs.eurecom.fr/hub/home 
+5. [jupyterhub.slices.cs.eurecom.fr/hub/login?next=%](http://jupyterhub.slices.cs.eurecom.fr/hub/login?next=%) 
 6. https://www.youtube.com/watch?v=tRhJW2qRunA
+7. https://jupyterhub.eurecom.io/
+8. ***Advanced Synthetic Data Generation for ADAS: Infrastructure Sensors and CARLA-Omniverse Integration Thesis by Thomas Baracco***
+9. https://www.youtube.com/watch?v=huVV6BejyDs
 
 ## Time spent
 
-6 hours
+11,25 hours
