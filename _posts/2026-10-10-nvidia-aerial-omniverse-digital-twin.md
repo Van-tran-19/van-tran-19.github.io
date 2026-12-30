@@ -920,7 +920,7 @@ Omniverse uses OpenUSD schemas to describe objects in a virtual environment usin
 2. https://www.youtube.com/watch?v=K_Lwzy72jM8&list=PLZHnYvH1qtOY0Fst-duW7M6OzphWAZgzX
 3. https://docs.omniverse.nvidia.com/kit/docs/kit-manual/latest/guide/kit_overview.html
 4. https://docs.omniverse.nvidia.com/launcher/latest/index.html
-5. [jupyterhub.slices.cs.eurecom.fr/hub/login?next=%](http://jupyterhub.slices.cs.eurecom.fr/hub/login?next=%) 
+5. Jupyter hub server of Eurecom
 6. https://www.youtube.com/watch?v=tRhJW2qRunA
 7. https://jupyterhub.eurecom.io/
 8. ***Advanced Synthetic Data Generation for ADAS: Infrastructure Sensors and CARLA-Omniverse Integration Thesis by Thomas Baracco***
