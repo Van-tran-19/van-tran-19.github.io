@@ -1,6 +1,6 @@
 ---
 title: "NeetCode #7: Product of Array Except Self - Prefix and Suffix Products"
-date: 2026-01-01 17:00:00 +0100
+date: 2027-01-01 17:00:00 +0100
 categories: [NeetCode, Python]
 tags: [Arrays, PrefixSum, PrefixProduct, SuffixProduct, Algorithms, DataStructures, TimeComplexity]
 toc: true
